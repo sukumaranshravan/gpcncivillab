@@ -60,6 +60,9 @@ body.ro .lockmsg{display:block}
 body.ro #staff .inline,body.ro #lect .inline,body.ro #labs>.card:not(.scroll){display:none!important}
 body.ro #staff td button,body.ro #lect td button,body.ro #labList td button{display:none!important}
 .hide{display:none!important}
+.checks.absent label:has(input:checked){background:#fbeae6;border-color:var(--warn);color:var(--warn)}
+.checks.absent input{accent-color:var(--warn)}
+.tag.abs{background:none;border:1px dashed var(--warn);color:var(--warn);text-decoration:line-through}
 .paper{background:#fff;color:#000;padding:14px;min-width:820px}
 .bh{text-align:center;font-weight:700;font-size:16px;margin-bottom:6px}
 .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}
@@ -274,6 +277,8 @@ html.printing .pay{font-size:9.5px}
     </div>
     <label id="lStaffLbl">Lab staff present (at least 2)</label>
     <div class="checks" id="lStaff"></div>
+    <div class="forlab" style="margin-top:12px"><label id="lAbsLbl">Designated staff absent (optional) - tick if someone is absent, so the 2-person rule is still met</label>
+    <div class="checks absent" id="lAbsent"></div></div>
     <div class="forlab" style="margin-top:12px"><label for="lNote">Remarks (optional, shown in the bill)</label><input id="lNote"></div>
     <p class="msg" id="logMsg"></p>
     <div class="tools"><button class="btn" id="logSave">Save session</button><button class="btn ghost" id="logCancel" style="display:none">Cancel edit</button></div>
@@ -608,7 +613,7 @@ $("cAdd").onclick=()=>addName("lect","cName");
 ["sName","cName"].forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")$(i==="sName"?"sAdd":"cAdd").click()}));
 function rename(kind,id){if(isLocked())return;const o=db[kind].find(x=>x.id===id);const v=prompt("New name:",o.name);if(v&&v.trim()){o.name=v.trim();save();render()}}
 async function remove(kind,id){if(isLocked())return;
-  const used=kind==="staff"?db.logs.some(l=>l.staff.includes(id)):kind==="lect"?db.logs.some(l=>l.lect===id)||db.labs.some(l=>l.lect===id):db.logs.some(l=>l.lab===id);
+  const used=kind==="staff"?db.logs.some(l=>l.staff.includes(id)||(l.absent||[]).includes(id)):kind==="lect"?db.logs.some(l=>l.lect===id)||db.labs.some(l=>l.lect===id):db.logs.some(l=>l.lab===id);
   const item=db[kind].find(x=>x.id===id);
   if(cfg.hideSync){
     if(kind==="staff"&&item&&item.pk){if(!await askPasskey([id],"delete"))return}
@@ -646,7 +651,7 @@ function applyType(){
   const t=$("lType").value;
   document.querySelectorAll(".forlab").forEach(e=>e.classList.toggle("hide",t!=="lab"));
   document.querySelectorAll(".fornon").forEach(e=>e.classList.toggle("hide",t==="lab"));
-  $("lStaffLbl").textContent=t==="lab"?"Lab staff present (at least 2)":"Lab staff who did this (at least 1)";
+  $("lStaffLbl").textContent=t==="lab"?"Lab staff present (at least 1; present + absent must be at least 2)":"Lab staff who did this (at least 1)";
   $("lPerLbl").textContent=t==="remark"?"Periods (optional)":"Periods";
 }
 $("lType").onchange=applyType;
@@ -669,7 +674,8 @@ $("logSave").onclick=()=>{
   const t=$("lType").value,m=$("logMsg");
   const staff=[...document.querySelectorAll("#lStaff input:checked")].map(i=>i.value);
   const periods=[...document.querySelectorAll("#lPer input:checked")].map(i=>+i.value).sort((a,b)=>a-b);
-  const rec={type:t,date:$("lDate").value,periods,staff};
+  const absent=t==="lab"?[...document.querySelectorAll("#lAbsent input:checked")].map(i=>i.value).filter(x=>!staff.includes(x)):[];
+  const rec={type:t,date:$("lDate").value,periods,staff,absent};
   if(t==="lab")Object.assign(rec,{lab:$("lLab").value,lect:$("lLect").value,batch:getBatch(),hrs:periods.length,note:$("lNote").value.trim(),desc:""});
   else Object.assign(rec,{lab:"",lect:"",batch:"",hrs:0,note:"",desc:$("lDesc").value.trim()});
   if(!rec.date)return m.textContent="Pick a date.";
@@ -677,7 +683,10 @@ $("logSave").onclick=()=>{
     if(!rec.lab)return m.textContent="Choose a lab. Add labs in the Labs tab first.";
     if(!rec.lect)return m.textContent="Choose a lecturer. Add lecturers in the Lecturers tab first.";
     if(!periods.length)return m.textContent="Select at least one period (FN 1-3 or AN 4-6).";
-    if(staff.length<2)return m.textContent="At least 2 lab staff must be selected.";
+    if(!staff.length)return m.textContent="At least 1 lab staff member must be present to log this session.";
+    if(staff.length+absent.length<2)return m.textContent="At least 2 lab staff are needed: tick the other designated staff as absent, or select them as present.";
+    const bad=db.logs.find(l=>l.id!==editLog&&l.date===rec.date&&(l.periods||[]).some(p=>periods.includes(p))&&l.staff.some(x=>absent.includes(x)));
+    if(bad){const w=bad.staff.filter(x=>absent.includes(x)).map(x=>nm(db.staff,x)).join(", ");return m.textContent=w+" is marked absent here but is logged present for "+whatT(bad)+" ("+perTxt(bad.periods)+") on this date."}
   }else{
     if(!rec.desc)return m.textContent="Describe the work or duty.";
     if(t==="work"&&!periods.length)return m.textContent="Select the periods for this work.";
@@ -699,6 +708,7 @@ $("logSave").onclick=()=>{
   m.textContent="";editLog=null;$("lNote").value="";$("lDesc").value="";setPer([]);save();render();toast("Entry saved");
 };
 $("logCancel").onclick=()=>{editLog=null;render()};
+[["lStaff","lAbsent"],["lAbsent","lStaff"]].forEach(([a,b])=>$(a).addEventListener("change",ev=>{const i=ev.target;if(i&&i.checked){const o=document.querySelector("#"+b+' input[value="'+i.value+'"]');if(o)o.checked=false}}));
 async function editLogFn(id){
   const e=db.logs.find(x=>x.id===id);if(!e)return;
   if(!await guardEntry(e,"edit"))return;
@@ -721,9 +731,11 @@ function renderLog(){
   if(e){$("lType").value=tType(e);setBatch(e.batch);$("lDesc").value=e.desc||"";$("lNote").value=e.note||"";setPer(e.periods||[])}
   applyType();
   const sel=e?e.staff:[...document.querySelectorAll("#lStaff input:checked")].map(i=>i.value);
+  const selAbs=e?(e.absent||[]):[...document.querySelectorAll("#lAbsent input:checked")].map(i=>i.value);
+  $("lAbsent").innerHTML=db.staff.length?db.staff.map(s=>`<label><input type="checkbox" value="${s.id}"${selAbs.includes(s.id)&&!sel.includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join(""):`<span class="empty">Add lab staff first.</span>`;
   $("lStaff").innerHTML=db.staff.length?db.staff.map(s=>`<label><input type="checkbox" value="${s.id}"${sel.includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join(""):`<span class="empty">Add lab staff first.</span>`;
   const rows=[...db.logs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
-  $("logList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(s=>`<span class="tag">${esc(nm(db.staff,s))}</span>`).join("")}</td><td>${lab?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="editLogFn('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries logged yet.</div>`;
+  $("logList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(s=>`<span class="tag">${esc(nm(db.staff,s))}</span>`).join("")}${(l.absent||[]).map(s=>`<span class="tag abs" title="Absent">${esc(nm(db.staff,s))}</span>`).join("")}</td><td>${lab?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="editLogFn('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries logged yet.</div>`;
 }
 
 /* ---- one session per subject, batch and FN/AN ---- */
@@ -1053,7 +1065,7 @@ $("rDesig").onchange=()=>{const s=$("rStaff").value;if(s&&s!=="__all")setSet("de
 $("rSem").onchange=()=>{setSet("sem",$("rSem").value);renderReport()};
 $("csvBtn").onclick=()=>{
   const q=v=>`"${String(v).replace(/"/g,'""')}"`;
-  const lines=[["Date","Periods","Entry","Batch","Lecturer","Staff","Hours","Remarks"].join(",")].concat(reportRows().map(l=>{const lab=tType(l)==="lab";return [fmt(l.date),perTxt(l.periods),whatT(l),batchTxt(l),lab?nm(db.lect,l.lect):"",l.staff.map(x=>nm(db.staff,x)).join("; "),lab?hrsOf(l):"",lab?(l.note||""):""].map(q).join(",")}));
+  const lines=[["Date","Periods","Entry","Batch","Lecturer","Staff","Absent","Hours","Remarks"].join(",")].concat(reportRows().map(l=>{const lab=tType(l)==="lab";return [fmt(l.date),perTxt(l.periods),whatT(l),batchTxt(l),lab?nm(db.lect,l.lect):"",l.staff.map(x=>nm(db.staff,x)).join("; "),(l.absent||[]).map(x=>nm(db.staff,x)).join("; "),lab?hrsOf(l):"",lab?(l.note||""):""].map(q).join(",")}));
   dl("lab-duty-"+($("rMonth").value||"all")+".csv","text/csv","\ufeff"+lines.join("\n"));
 };
 
