@@ -60,6 +60,10 @@ body.ro .lockmsg{display:block}
 body.ro #staff .inline,body.ro #lect .inline,body.ro #labs>.card:not(.scroll){display:none!important}
 body.ro #staff td button,body.ro #lect td button,body.ro #labList td button{display:none!important}
 .hide{display:none!important}
+.mine-wrap{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:20px;align-items:start}
+.minecal{max-width:340px}
+@media(max-width:720px){.mine-wrap{grid-template-columns:1fr}}
+.calgrid button.dsel{outline:2px solid var(--accent);outline-offset:1px}
 .checks.absent label:has(input:checked){background:#fbeae6;border-color:var(--warn);color:var(--warn)}
 .checks.absent input{accent-color:var(--warn)}
 .tag.abs{background:none;border:1px dashed var(--warn);color:var(--warn);text-decoration:line-through}
@@ -249,6 +253,7 @@ html.printing .pay{font-size:9.5px}
 </header>
 <nav id="nav">
   <button data-t="log" class="on">Log duty</button>
+  <button data-t="mine">My entries</button>
   <button data-t="report">Bill report</button>
   <button data-t="labs">Labs</button>
   <button data-t="staff">Lab staff</button>
@@ -289,6 +294,25 @@ html.printing .pay{font-size:9.5px}
   </div>
   <div class="sidecol"><div class="card calcard" id="calCard"><div class="calhead"><button type="button" class="link" id="calPrev" aria-label="Previous month">‹</button><b id="calTitle"></b><button type="button" class="link" id="calNext" aria-label="Next month">›</button></div><div class="calgrid" id="calGrid"></div><p class="calnote" id="calNote"></p></div>
   <div class="card" id="sumCard"><h2>Progress summary</h2><select id="sumWho" aria-label="Show progress for"></select><div id="sumBody"></div></div></div>
+</section>
+
+<section id="mine">
+  <div class="card">
+    <h2>My entries</h2>
+    <p style="color:var(--mute);font-size:13px;margin:0 0 12px">Choose your name, pick a month and tap a day on the calendar to see only that day. You can edit or delete your own entries from here.</p>
+    <div class="row"><div><label for="mStaff">Lab staff name</label><select id="mStaff"></select></div></div>
+    <div class="mine-wrap">
+      <div class="minecal">
+        <div class="calhead"><button type="button" class="link" id="mPrev" aria-label="Previous month">&lsaquo;</button><b id="mTitle"></b><button type="button" class="link" id="mNext" aria-label="Next month">&rsaquo;</button></div>
+        <div class="calgrid" id="mGrid"></div>
+        <p class="calnote" id="mNote" style="font-size:12px;color:var(--mute);margin:8px 0 0"></p>
+      </div>
+      <div class="minelist">
+        <div class="perhead"><b id="mSummary"></b><button type="button" class="link" id="mAll">Show whole month</button></div>
+        <div class="scroll" id="mList"></div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="report">
@@ -1081,6 +1105,46 @@ $("impFile").onchange=e=>{
   r.readAsText(f);e.target.value="";
 };
 
+/* ---- My entries tab: a staff member sees, edits or deletes own entries by month ---- */
+let mineMonth=null,mineDay=null;
+function renderMine(){
+  if(!$("mine"))return;
+  if(!mineMonth)mineMonth=today().slice(0,7);
+  let cur=$("mStaff").value;
+  if(!cur){try{cur=localStorage.getItem(KEY+".me")||""}catch(e){}}
+  $("mStaff").innerHTML=opts(db.staff,cur,"Select your name");
+  const s=$("mStaff").value;
+  const y=+mineMonth.slice(0,4),mo=+mineMonth.slice(5)-1;
+  $("mTitle").textContent=MONTHS[mo]+" "+y;
+  if(mineDay&&!mineDay.startsWith(mineMonth))mineDay=null;
+  const all=s?db.logs.filter(l=>(l.staff.includes(s)||(l.absent||[]).includes(s))&&l.date.startsWith(mineMonth)):[];
+  const cnt={};all.forEach(l=>{const d=+l.date.slice(8);cnt[d]=(cnt[d]||0)+1});
+  const off=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate(),td=today();
+  let h=["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span class="wd">${x}</span>`).join("")+"<span></span>".repeat(off);
+  for(let d=1;d<=n;d++){const iso=mineMonth+"-"+pad2(d),c=cnt[d]||0;
+    h+=`<button type="button" data-d="${iso}" class="${iso===td?"today":""} ${iso===mineDay?"dsel":""}" style="--h:${Math.min(c,3)/3}" title="${c?c+(c>1?" entries":" entry"):"No entries"}">${d}</button>`}
+  $("mGrid").innerHTML=h;
+  $("mNote").textContent=s?"Shaded days have entries for "+nm(db.staff,s)+". Tap a day to show only that day.":"Select your name to see your entries.";
+  $("mAll").style.display=mineDay?"":"none";
+  if(!s){$("mSummary").textContent="";$("mList").innerHTML=`<div class="empty">Choose your name above.</div>`;return}
+  const rows=all.filter(l=>!mineDay||l.date===mineDay).sort((a,b)=>a.date.localeCompare(b.date)||Math.min(...(a.periods||[9]))-Math.min(...(b.periods||[9])));
+  const hrs=rows.reduce((a,l)=>a+(tType(l)==="lab"&&l.staff.includes(s)?hrsOf(l):0),0);
+  $("mSummary").textContent=(mineDay?fmt(mineDay):MONTHS[mo]+" "+y)+": "+rows.length+(rows.length===1?" entry":" entries")+", "+nfmt(hrs)+" lab "+(hrs===1?"hour":"hours");
+  $("mList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(x=>`<span class="tag">${esc(nm(db.staff,x))}</span>`).join("")}${(l.absent||[]).map(x=>`<span class="tag abs" title="Absent">${esc(nm(db.staff,x))}</span>`).join("")}</td><td>${lab&&l.staff.includes(s)?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="mineEdit('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries ${mineDay?"on this day":"in this month"}.</div>`;
+}
+async function mineEdit(id){
+  const e=db.logs.find(x=>x.id===id);if(!e)return;
+  if(!await guardEntry(e,"edit"))return;
+  editLog=id;
+  document.querySelector('#nav button[data-t="log"]').click();
+  window.scrollTo(0,0);
+}
+$("mStaff").onchange=()=>{try{localStorage.setItem(KEY+".me",$("mStaff").value)}catch(e){}mineDay=null;renderMine()};
+const mineShift=k=>{const[y,m]=mineMonth.split("-").map(Number),d=new Date(y,m-1+k,1);mineMonth=d.getFullYear()+"-"+pad2(d.getMonth()+1);mineDay=null;renderMine()};
+$("mPrev").onclick=()=>mineShift(-1);$("mNext").onclick=()=>mineShift(1);
+$("mAll").onclick=()=>{mineDay=null;renderMine()};
+$("mGrid").onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;mineDay=mineDay===b.dataset.d?null:b.dataset.d;renderMine()};
+
 function render(){
   $("staffList").innerHTML=listHtml(db.staff,"staff");
   $("lectList").innerHTML=listHtml(db.lect,"lect");
@@ -1088,7 +1152,7 @@ function render(){
   $("labTitle").textContent=editLab?"Edit lab":"Add a lab";
   $("labCancel").style.display=editLab?"":"none";
   $("labList").innerHTML=db.labs.length?`<table><thead><tr><th>Lab / subject</th><th>Class</th><th>Usual lecturer</th><th>Max hrs</th><th>Hours used</th><th></th></tr></thead><tbody>${db.labs.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.code||"")}</td><td>${esc(l.lect?nm(db.lect,l.lect):"")}</td><td>${esc(l.max||"")}</td><td>${usedTxt(l)}</td><td style="text-align:right;white-space:nowrap"><button class="edit" onclick="editLabFn('${l.id}')">Edit</button><button class="del" onclick="remove('labs','${l.id}')">Delete</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">No labs yet. Add your subjects above.</div>`;
-  renderLog();renderSide();renderReport();applyLock();
+  renderLog();renderSide();renderMine();renderReport();applyLock();
 }
 document.querySelectorAll("[data-per]").forEach(b=>b.onclick=()=>setPer(b.dataset.per?b.dataset.per.split(",").map(Number):[]));
 initFx();
