@@ -60,13 +60,6 @@ body.ro .lockmsg{display:block}
 body.ro #staff .inline,body.ro #lect .inline,body.ro #labs>.card:not(.scroll){display:none!important}
 body.ro #staff td button,body.ro #lect td button,body.ro #labList td button{display:none!important}
 .hide{display:none!important}
-.mine-wrap{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:20px;align-items:start}
-.minecal{max-width:340px}
-@media(max-width:720px){.mine-wrap{grid-template-columns:1fr}}
-.calgrid button.dsel{outline:2px solid var(--accent);outline-offset:1px}
-.checks.absent label:has(input:checked){background:#fbeae6;border-color:var(--warn);color:var(--warn)}
-.checks.absent input{accent-color:var(--warn)}
-.tag.abs{background:none;border:1px dashed var(--warn);color:var(--warn);text-decoration:line-through}
 .paper{background:#fff;color:#000;padding:14px;min-width:820px}
 .bh{text-align:center;font-weight:700;font-size:16px;margin-bottom:6px}
 .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}
@@ -195,6 +188,13 @@ section.on{animation:tabIn .3s ease}
 #logList th,#logList td{padding:9px 6px!important}
 #logList td:last-child{white-space:nowrap;width:1%}
 #logList td:last-child button{display:block;padding:3px 6px;margin:1px 0;text-align:left}
+.monthpick{display:flex;gap:6px}.monthpick input{flex:1;min-width:0}.monthpick button{padding:8px 14px}
+.detsum{margin:14px 0 0;font-weight:600;font-size:14px}
+#detOut table{font-size:13px}
+#detOut th,#detOut td{padding:9px 6px!important}
+#detOut td:last-child{white-space:nowrap;width:1%}
+#detOut td:last-child button{display:block;padding:3px 6px;margin:1px 0;text-align:left}
+.tag.absent{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
 .persum{font-size:14px;font-weight:600;margin:-6px 0 12px}
 .livewarn{margin:0 0 12px;font-size:14px;color:var(--warn)}
 .livewarn:not(:empty){border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);border-radius:4px;padding:8px 12px}
@@ -253,7 +253,7 @@ html.printing .pay{font-size:9.5px}
 </header>
 <nav id="nav">
   <button data-t="log" class="on">Log duty</button>
-  <button data-t="mine">My entries</button>
+  <button data-t="details">Log details</button>
   <button data-t="report">Bill report</button>
   <button data-t="labs">Labs</button>
   <button data-t="staff">Lab staff</button>
@@ -280,10 +280,9 @@ html.printing .pay{font-size:9.5px}
       <div class="perrow"><span class="pl"><b>FN</b> Forenoon</span><div class="checks"><label><input type="checkbox" value="1">1</label><label><input type="checkbox" value="2">2</label><label><input type="checkbox" value="3">3</label></div><button type="button" class="link" data-per="1,2,3">Select all</button></div>
       <div class="perrow"><span class="pl"><b>AN</b> Afternoon</span><div class="checks"><label><input type="checkbox" value="4">4</label><label><input type="checkbox" value="5">5</label><label><input type="checkbox" value="6">6</label></div><button type="button" class="link" data-per="4,5,6">Select all</button></div>
     </div>
-    <label id="lStaffLbl">Lab staff present (at least 2)</label>
+    <label id="lStaffLbl">Lab staff present (at least 2, or 1 if someone is absent)</label>
     <div class="checks" id="lStaff"></div>
-    <div class="forlab" style="margin-top:12px"><label id="lAbsLbl">Designated staff absent (optional) - tick if someone is absent, so the 2-person rule is still met</label>
-    <div class="checks absent" id="lAbsent"></div></div>
+    <div class="forlab" style="margin-top:12px"><label>Anyone absent? <span style="font-weight:400">Tick a lab staff member who was absent, so the staff who were present can log the session even if only one of them is there.</span></label><div class="checks" id="lAbsent"></div></div>
     <div class="forlab" style="margin-top:12px"><label for="lNote">Remarks (optional, shown in the bill)</label><input id="lNote"></div>
     <p class="msg" id="logMsg"></p>
     <div class="tools"><button class="btn" id="logSave">Save session</button><button class="btn ghost" id="logCancel" style="display:none">Cancel edit</button></div>
@@ -296,23 +295,17 @@ html.printing .pay{font-size:9.5px}
   <div class="card" id="sumCard"><h2>Progress summary</h2><select id="sumWho" aria-label="Show progress for"></select><div id="sumBody"></div></div></div>
 </section>
 
-<section id="mine">
+<section id="details">
   <div class="card">
-    <h2>My entries</h2>
-    <p style="color:var(--mute);font-size:13px;margin:0 0 12px">Choose your name, pick a month and tap a day on the calendar to see only that day. You can edit or delete your own entries from here.</p>
-    <div class="row"><div><label for="mStaff">Lab staff name</label><select id="mStaff"></select></div></div>
-    <div class="mine-wrap">
-      <div class="minecal">
-        <div class="calhead"><button type="button" class="link" id="mPrev" aria-label="Previous month">&lsaquo;</button><b id="mTitle"></b><button type="button" class="link" id="mNext" aria-label="Next month">&rsaquo;</button></div>
-        <div class="calgrid" id="mGrid"></div>
-        <p class="calnote" id="mNote" style="font-size:12px;color:var(--mute);margin:8px 0 0"></p>
-      </div>
-      <div class="minelist">
-        <div class="perhead"><b id="mSummary"></b><button type="button" class="link" id="mAll">Show whole month</button></div>
-        <div class="scroll" id="mList"></div>
-      </div>
+    <h2>Log details</h2>
+    <p style="color:var(--mute);margin-top:0;font-size:14px">Choose your name and a month to see everything logged for you. You can edit or delete an entry from here, including older ones.</p>
+    <div class="row">
+      <div><label for="detWho">Name</label><select id="detWho"></select></div>
+      <div><label for="detMonth">Month</label><div class="monthpick"><button type="button" class="btn ghost" id="detPrev" aria-label="Previous month">‹</button><input type="month" id="detMonth"><button type="button" class="btn ghost" id="detNext" aria-label="Next month">›</button></div></div>
     </div>
+    <p class="detsum" id="detSum"></p>
   </div>
+  <div class="card scroll" id="detOut"></div>
 </section>
 
 <section id="report">
@@ -637,7 +630,7 @@ $("cAdd").onclick=()=>addName("lect","cName");
 ["sName","cName"].forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")$(i==="sName"?"sAdd":"cAdd").click()}));
 function rename(kind,id){if(isLocked())return;const o=db[kind].find(x=>x.id===id);const v=prompt("New name:",o.name);if(v&&v.trim()){o.name=v.trim();save();render()}}
 async function remove(kind,id){if(isLocked())return;
-  const used=kind==="staff"?db.logs.some(l=>l.staff.includes(id)||(l.absent||[]).includes(id)):kind==="lect"?db.logs.some(l=>l.lect===id)||db.labs.some(l=>l.lect===id):db.logs.some(l=>l.lab===id);
+  const used=kind==="staff"?db.logs.some(l=>l.staff.includes(id)):kind==="lect"?db.logs.some(l=>l.lect===id)||db.labs.some(l=>l.lect===id):db.logs.some(l=>l.lab===id);
   const item=db[kind].find(x=>x.id===id);
   if(cfg.hideSync){
     if(kind==="staff"&&item&&item.pk){if(!await askPasskey([id],"delete"))return}
@@ -675,7 +668,7 @@ function applyType(){
   const t=$("lType").value;
   document.querySelectorAll(".forlab").forEach(e=>e.classList.toggle("hide",t!=="lab"));
   document.querySelectorAll(".fornon").forEach(e=>e.classList.toggle("hide",t==="lab"));
-  $("lStaffLbl").textContent=t==="lab"?"Lab staff present (at least 1; present + absent must be at least 2)":"Lab staff who did this (at least 1)";
+  $("lStaffLbl").textContent=t==="lab"?"Lab staff present (at least 2, or 1 if someone is absent)":"Lab staff who did this (at least 1)";
   $("lPerLbl").textContent=t==="remark"?"Periods (optional)":"Periods";
 }
 $("lType").onchange=applyType;
@@ -707,10 +700,8 @@ $("logSave").onclick=()=>{
     if(!rec.lab)return m.textContent="Choose a lab. Add labs in the Labs tab first.";
     if(!rec.lect)return m.textContent="Choose a lecturer. Add lecturers in the Lecturers tab first.";
     if(!periods.length)return m.textContent="Select at least one period (FN 1-3 or AN 4-6).";
-    if(!staff.length)return m.textContent="At least 1 lab staff member must be present to log this session.";
-    if(staff.length+absent.length<2)return m.textContent="At least 2 lab staff are needed: tick the other designated staff as absent, or select them as present.";
-    const bad=db.logs.find(l=>l.id!==editLog&&l.date===rec.date&&(l.periods||[]).some(p=>periods.includes(p))&&l.staff.some(x=>absent.includes(x)));
-    if(bad){const w=bad.staff.filter(x=>absent.includes(x)).map(x=>nm(db.staff,x)).join(", ");return m.textContent=w+" is marked absent here but is logged present for "+whatT(bad)+" ("+perTxt(bad.periods)+") on this date."}
+    if(!staff.length)return m.textContent="Tick the lab staff who were present.";
+    if(staff.length<2&&!absent.length)return m.textContent="At least 2 lab staff must be present. If someone was absent, tick them under \"Anyone absent?\" so the staff who were present can log the session.";
   }else{
     if(!rec.desc)return m.textContent="Describe the work or duty.";
     if(t==="work"&&!periods.length)return m.textContent="Select the periods for this work.";
@@ -729,10 +720,9 @@ $("logSave").onclick=()=>{
   }
   if(editLog){flashId=editLog;Object.assign(db.logs.find(x=>x.id===editLog),rec)}else{flashId=uid();db.logs.push({id:flashId,...rec})}
   setTimeout(()=>{flashId=null},1800);
-  m.textContent="";editLog=null;$("lNote").value="";$("lDesc").value="";setPer([]);save();render();toast("Entry saved");
+  m.textContent="";editLog=null;$("lNote").value="";$("lDesc").value="";setPer([]);save();render();toast("Entry saved");if(backToDetails){backToDetails=false;showTab("details")}
 };
-$("logCancel").onclick=()=>{editLog=null;render()};
-[["lStaff","lAbsent"],["lAbsent","lStaff"]].forEach(([a,b])=>$(a).addEventListener("change",ev=>{const i=ev.target;if(i&&i.checked){const o=document.querySelector("#"+b+' input[value="'+i.value+'"]');if(o)o.checked=false}}));
+$("logCancel").onclick=()=>{editLog=null;render();if(backToDetails){backToDetails=false;showTab("details")}};
 async function editLogFn(id){
   const e=db.logs.find(x=>x.id===id);if(!e)return;
   if(!await guardEntry(e,"edit"))return;
@@ -755,11 +745,11 @@ function renderLog(){
   if(e){$("lType").value=tType(e);setBatch(e.batch);$("lDesc").value=e.desc||"";$("lNote").value=e.note||"";setPer(e.periods||[])}
   applyType();
   const sel=e?e.staff:[...document.querySelectorAll("#lStaff input:checked")].map(i=>i.value);
-  const selAbs=e?(e.absent||[]):[...document.querySelectorAll("#lAbsent input:checked")].map(i=>i.value);
-  $("lAbsent").innerHTML=db.staff.length?db.staff.map(s=>`<label><input type="checkbox" value="${s.id}"${selAbs.includes(s.id)&&!sel.includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join(""):`<span class="empty">Add lab staff first.</span>`;
   $("lStaff").innerHTML=db.staff.length?db.staff.map(s=>`<label><input type="checkbox" value="${s.id}"${sel.includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join(""):`<span class="empty">Add lab staff first.</span>`;
+  const asel=e?(e.absent||[]):[...document.querySelectorAll("#lAbsent input:checked")].map(i=>i.value);
+  $("lAbsent").innerHTML=db.staff.map(s=>`<label><input type="checkbox" value="${s.id}"${asel.includes(s.id)&&!sel.includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join("");
   const rows=[...db.logs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
-  $("logList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(s=>`<span class="tag">${esc(nm(db.staff,s))}</span>`).join("")}${(l.absent||[]).map(s=>`<span class="tag abs" title="Absent">${esc(nm(db.staff,s))}</span>`).join("")}</td><td>${lab?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="editLogFn('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries logged yet.</div>`;
+  $("logList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${staffTags(l)}</td><td>${lab?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="editLogFn('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries logged yet.</div>`;
 }
 
 /* ---- one session per subject, batch and FN/AN ---- */
@@ -913,7 +903,7 @@ function usedTxt(sub){
 }
 
 /* ---- interactive layer ---- */
-let flashId=null,calView=null,calSeen=null;
+let flashId=null,calView=null,calSeen=null,backToDetails=false;
 const pad2=n=>String(n).padStart(2,"0");
 function toast(msg,kind){const box=$("toasts");if(!box)return;const t=document.createElement("div");t.className="toast"+(kind?" "+kind:"");t.textContent=msg;box.appendChild(t);setTimeout(()=>{t.classList.add("out");setTimeout(()=>t.remove(),320)},2200)}
 function countTo(el,to){
@@ -921,6 +911,9 @@ function countTo(el,to){
   if(from===to||matchMedia("(prefers-reduced-motion:reduce)").matches){el.textContent=nfmt(to);return}
   const t0=performance.now(),dur=480;
   (function f(t){const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=String(Math.round(from+(to-from)*e));if(k<1)requestAnimationFrame(f)})(t0);
+}
+function staffTags(l){
+  return l.staff.map(x=>`<span class="tag">${esc(nm(db.staff,x))}</span>`).join("")+(l.absent||[]).map(x=>`<span class="tag absent" title="Absent">${esc(nm(db.staff,x))} (absent)</span>`).join("");
 }
 function statsScope(){return [...document.querySelectorAll("#lStaff input:checked")].map(i=>i.value)}
 function formState(){
@@ -976,6 +969,10 @@ function initFx(){
   const icon=()=>{$("themeBtn").textContent=cur()==="dark"?"\u2600":"\u263E"};
   icon();
   $("themeBtn").onclick=()=>{const n=cur()==="dark"?"light":"dark";root.setAttribute("data-theme",n);try{localStorage.setItem(KEY+".theme",n)}catch(e){}icon()};
+  // log details tab
+  $("detWho").onchange=()=>{try{localStorage.setItem(KEY+".me",$("detWho").value)}catch(e){}renderDetails()};
+  $("detMonth").onchange=renderDetails;
+  $("detPrev").onclick=()=>shiftDetMonth(-1);$("detNext").onclick=()=>shiftDetMonth(1);
   // sliding tab underline
   const nav=$("nav"),ind=document.createElement("span");ind.className="navind";nav.appendChild(ind);
   const move=()=>{const b=nav.querySelector("button.on");if(b){ind.style.width=b.offsetWidth+"px";ind.style.left=b.offsetLeft+"px"}};
@@ -984,6 +981,11 @@ function initFx(){
   // live stats, calendar, period summary and clash warning
   $("lPer").insertAdjacentHTML("afterend",'<div id="perSum" class="persum"></div><div id="limInfo" class="liminfo"></div><div id="liveWarn" class="livewarn" role="status"></div>');
   $("log").addEventListener("change",renderSide);
+  $("log").addEventListener("change",e=>{
+    const t=e.target;if(!t||t.type!=="checkbox"||!t.checked)return;
+    const other=t.closest("#lStaff")?"#lAbsent":t.closest("#lAbsent")?"#lStaff":null;
+    if(other){const o=document.querySelector(other+' input[value="'+t.value+'"]');if(o&&o.checked){o.checked=false;renderSide()}}
+  });
   $("calGrid").onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;$("lDate").value=b.dataset.d;renderSide()};
   const shift=k=>{const[y,m]=calView.split("-").map(Number),d=new Date(y,m-1+k,1);calView=d.getFullYear()+"-"+pad2(d.getMonth()+1);renderCal()};
   $("calPrev").onclick=()=>shift(-1);$("calNext").onclick=()=>shift(1);
@@ -1004,6 +1006,37 @@ function fitPrint(on){
 addEventListener("beforeprint",()=>fitPrint(true));
 addEventListener("afterprint",()=>fitPrint(false));
 if(matchMedia)matchMedia("print").addEventListener&&matchMedia("print").addEventListener("change",e=>{if(e.matches&&!document.documentElement.classList.contains("printing"))fitPrint(true);else if(!e.matches)fitPrint(false)});
+
+/* ---- log details tab ---- */
+const MIN_P=l=>(l.periods&&l.periods.length)?Math.min(...l.periods):9;
+function showTab(t){const b=document.querySelector('#nav button[data-t="'+t+'"]');if(b)b.click()}
+async function detailEdit(id){
+  await editLogFn(id);
+  if(editLog===id){backToDetails=true;showTab("log");window.scrollTo(0,0)}
+}
+function renderDetails(){
+  const sel=$("detWho");if(!sel)return;
+  let cur=sel.value;
+  if(!cur){try{cur=localStorage.getItem(KEY+".me")||""}catch(e){}}
+  sel.innerHTML='<option value="">Choose your name</option>'+db.staff.map(p=>`<option value="${p.id}"${p.id===cur?" selected":""}>${esc(p.name)}</option>`).join("");
+  if(!$("detMonth").value)$("detMonth").value=today().slice(0,7);
+  const pid=sel.value,mo=$("detMonth").value,out=$("detOut");
+  if(!pid){out.innerHTML='<div class="empty">Choose your name and a month to see your entries.</div>';$("detSum").textContent="";return}
+  const label=MONTHS[+mo.slice(5)-1]+" "+mo.slice(0,4);
+  const rows=db.logs.filter(l=>l.staff.includes(pid)&&l.date.startsWith(mo)).sort((a,b)=>a.date.localeCompare(b.date)||MIN_P(a)-MIN_P(b));
+  const hrs=rows.filter(l=>tType(l)==="lab").reduce((a,l)=>a+hrsOf(l),0),days=new Set(rows.map(l=>l.date)).size;
+  $("detSum").textContent=rows.length?nm(db.staff,pid)+" · "+label+" · "+rows.length+(rows.length===1?" entry":" entries")+" · "+nfmt(hrs)+" teaching hours · "+days+(days===1?" day":" days"):"";
+  if(!rows.length){out.innerHTML='<div class="empty">No entries for '+esc(nm(db.staff,pid))+' in '+label+'.</div>';return}
+  const withCol=rows.some(l=>l.staff.length>1||(l.absent&&l.absent.length));
+  out.innerHTML='<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Hrs</th>'+(withCol?'<th>Also with</th>':'')+'<th>Notes</th><th></th></tr></thead><tbody>'+rows.map(l=>{
+    const te=(l=>tType(l)==="lab")(l);
+    return `<tr><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${te?hrsOf(l):"-"}</td>${withCol?`<td>${staffTags({staff:l.staff.filter(x=>x!==pid),absent:l.absent})}</td>`:""}<td>${esc(l.note||"")}</td><td><button class="edit" onclick="detailEdit('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`;
+  }).join("")+'</tbody></table>';
+}
+function shiftDetMonth(k){
+  const v=$("detMonth").value||today().slice(0,7),d=new Date(+v.slice(0,4),+v.slice(5,7)-1+k,1);
+  $("detMonth").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");renderDetails();
+}
 
 /* report */
 function reportRows(){
@@ -1066,7 +1099,7 @@ function listView(rows){
   if(!rows.length)return `<div class="empty">No entries for this selection.</div>`;
   const hr=r=>r.reduce((a,l)=>a+(tType(l)==="lab"?hrsOf(l):0),0);
   const sum=`<h2>Summary by staff</h2><table><thead><tr><th>Staff</th><th>Days</th><th>Lab periods</th><th>Lab hours</th></tr></thead><tbody>${db.staff.map(p=>{const r=rows.filter(l=>l.staff.includes(p.id));return `<tr><td>${esc(p.name)}</td><td>${new Set(r.map(l=>l.date)).size}</td><td>${r.filter(l=>tType(l)==="lab").reduce((a,l)=>a+(l.periods||[]).length,0)}</td><td>${nfmt(hr(r))}</td></tr>`}).join("")}</tbody></table><p class="noprint" style="color:var(--mute);font-size:13px">Choose a lab staff member above to see the bill sheet.</p>`;
-  return sum+`<h2>All entries</h2><table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(x=>esc(nm(db.staff,x))).join(", ")}</td><td>${lab?hrsOf(l):"-"}</td></tr>`}).join("")}</tbody></table>`;
+  return sum+`<h2>All entries</h2><table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(x=>esc(nm(db.staff,x))).join(", ")}${(l.absent&&l.absent.length)?` <span class="tag absent">${l.absent.map(x=>esc(nm(db.staff,x))).join(", ")} (absent)</span>`:""}</td><td>${lab?hrsOf(l):"-"}</td></tr>`}).join("")}</tbody></table>`;
 }
 function renderReport(){
   if(!$("rMonth").value)$("rMonth").value=today().slice(0,7);
@@ -1105,46 +1138,6 @@ $("impFile").onchange=e=>{
   r.readAsText(f);e.target.value="";
 };
 
-/* ---- My entries tab: a staff member sees, edits or deletes own entries by month ---- */
-let mineMonth=null,mineDay=null;
-function renderMine(){
-  if(!$("mine"))return;
-  if(!mineMonth)mineMonth=today().slice(0,7);
-  let cur=$("mStaff").value;
-  if(!cur){try{cur=localStorage.getItem(KEY+".me")||""}catch(e){}}
-  $("mStaff").innerHTML=opts(db.staff,cur,"Select your name");
-  const s=$("mStaff").value;
-  const y=+mineMonth.slice(0,4),mo=+mineMonth.slice(5)-1;
-  $("mTitle").textContent=MONTHS[mo]+" "+y;
-  if(mineDay&&!mineDay.startsWith(mineMonth))mineDay=null;
-  const all=s?db.logs.filter(l=>(l.staff.includes(s)||(l.absent||[]).includes(s))&&l.date.startsWith(mineMonth)):[];
-  const cnt={};all.forEach(l=>{const d=+l.date.slice(8);cnt[d]=(cnt[d]||0)+1});
-  const off=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate(),td=today();
-  let h=["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span class="wd">${x}</span>`).join("")+"<span></span>".repeat(off);
-  for(let d=1;d<=n;d++){const iso=mineMonth+"-"+pad2(d),c=cnt[d]||0;
-    h+=`<button type="button" data-d="${iso}" class="${iso===td?"today":""} ${iso===mineDay?"dsel":""}" style="--h:${Math.min(c,3)/3}" title="${c?c+(c>1?" entries":" entry"):"No entries"}">${d}</button>`}
-  $("mGrid").innerHTML=h;
-  $("mNote").textContent=s?"Shaded days have entries for "+nm(db.staff,s)+". Tap a day to show only that day.":"Select your name to see your entries.";
-  $("mAll").style.display=mineDay?"":"none";
-  if(!s){$("mSummary").textContent="";$("mList").innerHTML=`<div class="empty">Choose your name above.</div>`;return}
-  const rows=all.filter(l=>!mineDay||l.date===mineDay).sort((a,b)=>a.date.localeCompare(b.date)||Math.min(...(a.periods||[9]))-Math.min(...(b.periods||[9])));
-  const hrs=rows.reduce((a,l)=>a+(tType(l)==="lab"&&l.staff.includes(s)?hrsOf(l):0),0);
-  $("mSummary").textContent=(mineDay?fmt(mineDay):MONTHS[mo]+" "+y)+": "+rows.length+(rows.length===1?" entry":" entries")+", "+nfmt(hrs)+" lab "+(hrs===1?"hour":"hours");
-  $("mList").innerHTML=rows.length?`<table><thead><tr><th>Date</th><th>Periods</th><th>Entry</th><th>Batch</th><th>Lecturer</th><th>Staff</th><th>Hrs</th><th></th></tr></thead><tbody>${rows.map(l=>{const lab=tType(l)==="lab";return `<tr${l.id===flashId?' class="flash"':''}><td>${fmt(l.date)}</td><td>${perTxt(l.periods)}</td><td>${what(l)}</td><td>${batchTxt(l)}</td><td>${lab?esc(nm(db.lect,l.lect)):"-"}</td><td>${l.staff.map(x=>`<span class="tag">${esc(nm(db.staff,x))}</span>`).join("")}${(l.absent||[]).map(x=>`<span class="tag abs" title="Absent">${esc(nm(db.staff,x))}</span>`).join("")}</td><td>${lab&&l.staff.includes(s)?hrsOf(l):"-"}</td><td style="white-space:nowrap"><button class="edit" onclick="mineEdit('${l.id}')">Edit</button><button class="del" onclick="delLog('${l.id}')">Delete</button></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">No entries ${mineDay?"on this day":"in this month"}.</div>`;
-}
-async function mineEdit(id){
-  const e=db.logs.find(x=>x.id===id);if(!e)return;
-  if(!await guardEntry(e,"edit"))return;
-  editLog=id;
-  document.querySelector('#nav button[data-t="log"]').click();
-  window.scrollTo(0,0);
-}
-$("mStaff").onchange=()=>{try{localStorage.setItem(KEY+".me",$("mStaff").value)}catch(e){}mineDay=null;renderMine()};
-const mineShift=k=>{const[y,m]=mineMonth.split("-").map(Number),d=new Date(y,m-1+k,1);mineMonth=d.getFullYear()+"-"+pad2(d.getMonth()+1);mineDay=null;renderMine()};
-$("mPrev").onclick=()=>mineShift(-1);$("mNext").onclick=()=>mineShift(1);
-$("mAll").onclick=()=>{mineDay=null;renderMine()};
-$("mGrid").onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;mineDay=mineDay===b.dataset.d?null:b.dataset.d;renderMine()};
-
 function render(){
   $("staffList").innerHTML=listHtml(db.staff,"staff");
   $("lectList").innerHTML=listHtml(db.lect,"lect");
@@ -1152,7 +1145,7 @@ function render(){
   $("labTitle").textContent=editLab?"Edit lab":"Add a lab";
   $("labCancel").style.display=editLab?"":"none";
   $("labList").innerHTML=db.labs.length?`<table><thead><tr><th>Lab / subject</th><th>Class</th><th>Usual lecturer</th><th>Max hrs</th><th>Hours used</th><th></th></tr></thead><tbody>${db.labs.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.code||"")}</td><td>${esc(l.lect?nm(db.lect,l.lect):"")}</td><td>${esc(l.max||"")}</td><td>${usedTxt(l)}</td><td style="text-align:right;white-space:nowrap"><button class="edit" onclick="editLabFn('${l.id}')">Edit</button><button class="del" onclick="remove('labs','${l.id}')">Delete</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">No labs yet. Add your subjects above.</div>`;
-  renderLog();renderSide();renderMine();renderReport();applyLock();
+  renderLog();renderSide();renderDetails();renderReport();applyLock();
 }
 document.querySelectorAll("[data-per]").forEach(b=>b.onclick=()=>setPer(b.dataset.per?b.dataset.per.split(",").map(Number):[]));
 initFx();
