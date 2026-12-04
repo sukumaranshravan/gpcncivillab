@@ -242,6 +242,15 @@ html.printing .bill td.hod{height:26px!important}
 html.printing .bill td.sig{height:34px!important;font-size:9px}
 html.printing .bill td.payrow{height:30px!important}
 html.printing .pay{font-size:9.5px}
+/* native pickers follow the theme (month and date boxes were hard to see in dark mode) */
+@media screen{
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+}
+@media screen and (prefers-color-scheme:dark){
+:root:not([data-theme]){color-scheme:dark}
+}
 </style>
 </head>
 <body>
